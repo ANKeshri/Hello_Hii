@@ -1,6 +1,7 @@
+import { fileURLToPath } from 'url';
 import express from 'express';
 import dotenv from 'dotenv';
-import path from 'path';
+import path, { dirname } from 'path';
 import authRoutes from './routes/auth.route.js';
 import messageRoutes from './routes/message.route.js';
 
@@ -8,7 +9,8 @@ dotenv.config();
 
 const app = express();
 
-const __dirname = path.resolve(); 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename); 
 
 const port = process.env.PORT || 3000;
 
