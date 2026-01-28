@@ -4,15 +4,18 @@ import dotenv from 'dotenv';
 import path, { dirname } from 'path';
 import authRoutes from './routes/auth.route.js';
 import messageRoutes from './routes/message.route.js';
+import { connectDB } from './lib/db.js';
 
 dotenv.config();
 
 const app = express();
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename); 
+
+const __dirname = path.resolve(); 
 
 const port = process.env.PORT || 3000;
+
+app.use(express.json());  // req.body
 
 // Middleware to parse JSON requests more cleaner syntax
 app.use('/api/auth', authRoutes);
@@ -21,10 +24,16 @@ app.use('/api/messages' , messageRoutes);
 // make ready for deployment getting both frontend and backend in single server
 
 if(process.env.NODE_ENV === 'production'){
-  app.use(express.static(path.join(__dirname, '../../frontend/dist')));
+  app.use(express.static(path.join(__dirname, '../frontend/dist')));
+
+
   app.get('*', (_, res) => {
-    res.sendFile(path.join(__dirname, '../../frontend/dist/index.html'));     
+    res.sendFile(path.join(__dirname, "../frontend","dist","index.html"));     
 });
 }
 
-app.listen(port, () => console.log(`Server running on port ${port}`));
+app.listen(port, async () => {
+  
+  console.log(`Server running on port ${port}`);
+  connectDB();
+});
