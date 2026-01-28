@@ -1,7 +1,8 @@
 import jwt from "jsonwebtoken"
+import { ENV } from "./env.js";
 
 export const generateToken = (userId,res)=>{
-    const{JWT_SECRET} = process.env;
+    const{JWT_SECRET} = ENV;
     if(!JWT_SECRET){
         throw new Error("JWT_SECRET is not defined in environment variables");
     }
@@ -13,7 +14,7 @@ export const generateToken = (userId,res)=>{
         httpOnly: true, // prevent xss attacks: cross site scripting attacks
         
         sameSite: 'strict', // CSRF protection
-        secure: process.env.NODE_ENV === 'development' ? false:true, // set secure flag in production
+        secure: ENV.NODE_ENV === 'development' ? false:true, // set secure flag in production
     }
     );
     return token;
