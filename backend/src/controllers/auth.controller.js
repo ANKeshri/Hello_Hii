@@ -1,7 +1,8 @@
 import { generateToken } from "../lib/utils.js";
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
-
+import { sendWelcomeEmail } from "../emails/emailHandler.js";
+import { ENV } from "../lib/env.js";
 
 export const signup = async (req, res) => {
   const { fullname, email, password } = req.body;
@@ -50,6 +51,15 @@ export const signup = async (req, res) => {
         email: newUser.email,
         profilePic: newUser.profilePic,
       });
+
+      // todo : send welcome email here using resend
+      try {
+        await sendWelcomeEmail(savedUser.email, savedUser.fullname, ENV.CLIENT_URL);
+      } catch (emailError) {
+        console.error("Failed to send welcome email:", emailError);
+      }
+
+
     } else {
       res.status(400).json({ message: "Invalid user data" });
     }
