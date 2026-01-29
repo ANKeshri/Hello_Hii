@@ -43,3 +43,21 @@ npm run dev
 ## License
 
 MIT
+
+
+<!-- Logout is generally preferred as a POST method for several security reasons:
+
+State-changing operation: Logout modifies server state (invalidates sessions/tokens), so it should use POST (which is meant for state-changing actions) rather than GET (which should be idempotent and safe).
+
+CSRF protection: POST requests require CSRF tokens in request bodies, which are harder to forge. GET requests can be triggered from external sites via links or images, making them vulnerable to CSRF attacks where attackers could trick users into logging out.
+
+URL exposure: With GET, the logout endpoint appears in browser history, logs, and HTTP referer headers. This exposes sensitive information about your authentication flow and endpoints.
+
+No accidental triggering: GET requests can be triggered accidentally through:
+
+Prefetching links
+Crawlers/bots following links
+External site referrers
+POST requires intentional form submission or explicit API calls.
+
+HTTP semantics: RFC 7231 specifies GET should not have side effects. Using POST correctly signals that this is a state-changing operation. -->
