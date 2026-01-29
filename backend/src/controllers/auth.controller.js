@@ -68,3 +68,41 @@ export const signup = async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 };
+
+
+// Login controller
+
+export const login = async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ message: "All fields are required" });
+  }
+  try {
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(400).json({ message: "Invalid credintials" });
+      // never tell the client which one is incorrect email or password
+    }
+    const isPasswordCorrect = await bcrypt.compare(password, user.password);
+    if (!isPasswordCorrect) {
+      return res.status(400).json({ message: "Invalid credintials" });
+    }
+    generateToken(user._id, res);
+    res.status(200).json({
+      _id: user._id,
+      fullname: user.fullname,
+      email: user.email,
+      profilePic: user.profilePic,
+    });
+  } catch (error) {
+    console.error("Login error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+// Logout controller
+
+export const logout = (_, res) => { 
+  res.cookie("jwt", "", {maxAge:0}); // expire the cookie immediately
+  res.status(200).json({message:"Logged out successfully"});
+};

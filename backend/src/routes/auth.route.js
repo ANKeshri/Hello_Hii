@@ -1,11 +1,16 @@
 import express from "express";
-import { signup } from "../controllers/auth.controller.js";
+import { signup ,login , logout } from "../controllers/auth.controller.js";
 
 const router = express.Router();
 
 
 router.post("/signup", signup);
 
+router.post("/login", login);
+
+router.post("/logout", logout); // it is post method because it changes server state by clearing cookie means logging out user
+
 
 
 export default router;
+
