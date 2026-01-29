@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'url';
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import path, { dirname } from 'path';
 import authRoutes from './routes/auth.route.js';
 import messageRoutes from './routes/message.route.js';
@@ -15,6 +16,7 @@ const __dirname = path.resolve();
 const port = ENV.PORT || 3000;
 
 app.use(express.json());  // req.body
+app.use(cookieParser());
 
 // Middleware to parse JSON requests more cleaner syntax
 app.use('/api/auth', authRoutes);
