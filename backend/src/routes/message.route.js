@@ -1,10 +1,18 @@
 import express from 'express';
+import { getAllContacts } from '../controllers/message.controller.js';
+import { protectRoute } from '../middleware/auth.middleware.js';
+import { getMessagesByUserId, sendMessage } from '../controllers/message.controller.js';
+import { getChatPartners } from '../controllers/message.controller.js';
+import { arcjetProtection } from '../middleware/arcjet.middleware.js';
 
 const router = express.Router();
+// the middlewares execute in order - so request first goes to arcjetProtection then to protectRoute
+// this way arcjet can block bad requests before auth check is done
+router.use(arcjetProtection,protectRoute);
 
-// get all messages route
-router.get('/send', (req, res) => {
-  res.send('Get all messages endpoint');
-});
+router.get("/contacts",getAllContacts);
+router.get("/chats",getChatPartners);
+router.get("/:id",getMessagesByUserId); // cant change order of routes bc :id will override /chats as it is dynamic
+router.post('/send/:id',sendMessage);
 
 export default router;
