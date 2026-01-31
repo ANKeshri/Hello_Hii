@@ -1,15 +1,24 @@
-import {Route,Routes} from 'react-router-dom';
+import { useEffect } from 'react';
+import {Navigate, Route,Routes} from 'react-router-dom';
 import Chatpage from './pages/Chatpage';
 import LoginPage from './pages/LoginPage';
 import SignUpPage from './pages/SignUpPage';  
 import { useAuthStore } from './store/useAuthStore';
+import PageLoader from './components/PageLoader';
+import { Toaster } from 'react-hot-toast';
 
 
 function App() {
-  const {authUser,login,isLoggedIn}=useAuthStore();
+const{checkAuth,isCheckingAuth,authUser}=useAuthStore();
 
-  console.log("Auth User in App.jsx:",authUser);
-  console.log("Is loggedin:",isLoggedIn);
+useEffect(() => {
+  checkAuth();
+}, [checkAuth]);
+
+console.log({authUser});
+
+if (isCheckingAuth) return <PageLoader />;
+
 
   return (
      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-gray-900 to-zinc-900 relative flex items-center justify-center p-4 overflow-hidden">
@@ -19,16 +28,16 @@ function App() {
       <div className="absolute bottom-1/4 -right-20 size-80 bg-amber-500 opacity-20 blur-[120px] rounded-full" />
       <div className="absolute top-3/4 left-1/3 size-64 bg-teal-400 opacity-15 blur-[100px] rounded-full" />
 
-    <button onClick={login} className="absolute top-4 right-4 btn btn-primary btn-sm">
-        Login
-      </button>
+
 
       <Routes>
-        <Route path="/" element={<Chatpage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignUpPage />} />
+        <Route path="/" element={authUser? <Chatpage /> :<Navigate to = {"/login"} />} />
+        <Route path="/login" element={!authUser ? <LoginPage /> : <Navigate to="/" />} />
+        <Route path="/signup" element={!authUser ? <SignUpPage /> : <Navigate to="/" />} />
         
       </Routes>
+
+      <Toaster />
     </div>
   );
 }
