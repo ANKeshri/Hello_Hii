@@ -1,11 +1,14 @@
-import React from 'react'
+import { useAuthStore } from "../store/useAuthStore";
 
 function Chatpage() {
+  const { logout } = useAuthStore();
+
   return (
-    <div className="flex items-center justify-center">
-      <h1 className="text-3xl font-bold text-emerald-400">Chat Page</h1>
+    <div className='z-10 relative p-4'>
+      Chatpage
+      <button onClick={logout}>Logout</button>
     </div>
-  )
+  );
 }
 
-export default Chatpage
+export default Chatpage;
