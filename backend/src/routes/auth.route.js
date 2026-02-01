@@ -15,6 +15,8 @@ router.post("/logout", logout); // it is post method because it changes server s
 
 router.put("/update-profile",protectRoute, updateProfile);  // first we will  heck whether user is authenticated or not then allow to update profile 
 
-router.get("/check", protectRoute, (req, res) => {res.status(200).json({ message: "Authorized" }); });
+router.get("/check", protectRoute, (req, res) => {
+  res.status(200).json(req.user);
+});
 export default router;
 

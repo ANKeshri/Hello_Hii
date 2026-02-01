@@ -7,16 +7,16 @@ import messageRoutes from './routes/message.route.js';
 import { connectDB } from './lib/db.js';
 import { ENV } from './lib/env.js';
 import cors from 'cors';
+import {app,server} from "./lib/socket.js";
 
-
-const app = express();
 
 
 const __dirname = path.resolve(); 
 
 const port = ENV.PORT || 3000;
 
-app.use(express.json());  // req.body
+app.use(express.json({ limit: '50mb' }));  // req.body with larger limit for images
+app.use(express.urlencoded({ extended: true, limit: '50mb' })); // for form data
 // allow frontend to send cookies to backend
 app.use(cors({
   origin: ENV.CLIENT_URL,
@@ -39,7 +39,7 @@ if(ENV.NODE_ENV === 'production'){
 });
 }
 
-app.listen(port, async () => {
+server.listen(port, async () => {
   
   console.log(`Server running on port ${port}`);
   connectDB();
