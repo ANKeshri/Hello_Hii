@@ -1,17 +1,17 @@
 import arcjet, { shield, detectBot, tokenBucket,slidingWindow } from "@arcjet/node";
 import {ENV} from "./env.js";
 
-// Use DRY_RUN in development to allow tools like Postman
-const isDev = ENV.NODE_ENV !== "production";
+// Production mode - all security protections are LIVE
+const isProduction = true;
 
 const aj = arcjet({
   key: ENV.ARCJET_KEY,
   rules: [
     // Shield protects your app from common attacks e.g. SQL injection
-    shield({ mode: isDev ? "DRY_RUN" : "LIVE" }),
+    shield({ mode: "LIVE" }),
     // Create a bot detection rule
     detectBot({
-      mode: isDev ? "DRY_RUN" : "LIVE", // DRY_RUN in dev allows Postman
+      mode: "LIVE", // Live protection for production deployment
       // Block all bots except the following
       allow: [
         "CATEGORY:SEARCH_ENGINE", // Google, Bing, etc
@@ -23,7 +23,7 @@ const aj = arcjet({
     }),
     // Create a token bucket rate limit. Other algorithms are supported.
     slidingWindow({
-        mode: isDev ? "DRY_RUN" : "LIVE", // DRY_RUN in dev for testing
+        mode: "LIVE", // Live rate limiting for production
         max: 100, // Max 100 requests
         interval: 60, // Per 60 seconds
     }),
