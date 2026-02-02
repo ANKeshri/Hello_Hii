@@ -4,6 +4,10 @@ import { protectRoute } from "../middleware/auth.middleware.js";
 import { arcjetProtection } from "../middleware/arcjet.middleware.js";
 const router = express.Router();
 
+// Test route without Arcjet protection for debugging
+router.get("/test", (req, res) => {
+  res.status(200).json({ message: "Auth routes are working", timestamp: new Date().toISOString() });
+});
 
 router.use(arcjetProtection); // applying arcjet protection to all auth routes
 
