@@ -6,9 +6,11 @@ import { getChatPartners } from '../controllers/message.controller.js';
 import { arcjetProtection } from '../middleware/arcjet.middleware.js';
 
 const router = express.Router();
+// TEMPORARILY DISABLE ARCJET PROTECTION FOR DEBUGGING  
 // the middlewares execute in order - so request first goes to arcjetProtection then to protectRoute
 // this way arcjet can block bad requests before auth check is done
-router.use(arcjetProtection,protectRoute);
+// router.use(arcjetProtection,protectRoute);
+router.use(protectRoute); // Only use auth protection, disable Arcjet
 
 router.get("/contacts",getAllContacts);
 router.get("/chats",getChatPartners);
