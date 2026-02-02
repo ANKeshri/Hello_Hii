@@ -14,7 +14,8 @@ router.get("/check", protectRoute, (req, res) => {
   res.status(200).json(req.user);
 });
 
-router.use(arcjetProtection); // applying arcjet protection to auth mutation routes only
+// TEMPORARILY DISABLE ARCJET PROTECTION FOR DEBUGGING
+// router.use(arcjetProtection); // applying arcjet protection to auth mutation routes only
 
 router.post("/signup", signup);
 
