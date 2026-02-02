@@ -9,7 +9,12 @@ router.get("/test", (req, res) => {
   res.status(200).json({ message: "Auth routes are working", timestamp: new Date().toISOString() });
 });
 
-router.use(arcjetProtection); // applying arcjet protection to all auth routes
+// Check route without Arcjet protection since it's called on every page load
+router.get("/check", protectRoute, (req, res) => {
+  res.status(200).json(req.user);
+});
+
+router.use(arcjetProtection); // applying arcjet protection to auth mutation routes only
 
 router.post("/signup", signup);
 
@@ -19,8 +24,5 @@ router.post("/logout", logout); // it is post method because it changes server s
 
 router.put("/update-profile",protectRoute, updateProfile);  // first we will  heck whether user is authenticated or not then allow to update profile 
 
-router.get("/check", protectRoute, (req, res) => {
-  res.status(200).json(req.user);
-});
 export default router;
 
