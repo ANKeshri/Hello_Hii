@@ -15,8 +15,8 @@ const __dirname = path.resolve();
 
 const port = ENV.PORT || 3000;
 
-app.use(express.json({ limit: '50mb' }));  // req.body with larger limit for images
-app.use(express.urlencoded({ extended: true, limit: '50mb' })); // for form data
+app.use(express.json({ limit: '70mb' }));
+app.use(express.urlencoded({ extended: true, limit: '70mb' }));
 // allow frontend to send cookies to backend
 app.use(cors({
   origin: ENV.CLIENT_URL,
@@ -27,6 +27,13 @@ app.use(cookieParser());
 // Middleware to parse JSON requests more cleaner syntax
 app.use('/api/auth', authRoutes);
 app.use('/api/messages' , messageRoutes);
+
+app.use((err, req, res, next) => {
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ message: "Payload too large. Image must be 50MB or smaller." });
+  }
+  next(err);
+});
 
 // make ready for deployment getting both frontend and backend in single server
 

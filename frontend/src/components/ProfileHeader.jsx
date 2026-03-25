@@ -5,6 +5,7 @@ import { useChatStore } from "../store/useChatStore";
 import toast from "react-hot-toast";
 
 const mouseClickSound = new Audio("/sounds/mouse-click.mp3");
+const MAX_IMAGE_SIZE_BYTES = 50 * 1024 * 1024;
 
 function ProfileHeader() {
   const { logout, authUser, updateProfile } = useAuthStore();
@@ -16,6 +17,18 @@ function ProfileHeader() {
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      toast.error("Profile image must be 50MB or smaller");
+      e.target.value = "";
+      return;
+    }
 
     const reader = new FileReader();
     reader.readAsDataURL(file);

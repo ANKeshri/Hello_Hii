@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { sendWelcomeEmail } from "../emails/emailHandler.js";
 import { ENV } from "../lib/env.js";
 import cloudinary from "../lib/cloudinary.js";
+import { getBase64SizeInBytes, MAX_IMAGE_SIZE_BYTES } from "../lib/image.js";
 
 export const signup = async (req, res) => {
   const { fullname, email, password } = req.body;
@@ -120,6 +121,11 @@ export const updateProfile = async (req, res) => {
       return res.status(400).json({ message: "Profile picture is required" });
     }
 
+    const imageSizeInBytes = getBase64SizeInBytes(profilePic);
+    if (imageSizeInBytes > MAX_IMAGE_SIZE_BYTES) {
+      return res.status(413).json({ message: "Profile image must be 50MB or smaller." });
+    }
+
     const uploadResponse = await cloudinary.uploader.upload(profilePic);
 
     const updatedUser = await User.findByIdAndUpdate(
@@ -136,6 +142,9 @@ export const updateProfile = async (req, res) => {
     });
 
   } catch (error) {
+    if (error?.http_code === 413) {
+      return res.status(413).json({ message: "Profile image must be 50MB or smaller." });
+    }
     console.error("Update profile error:", error);
     res.status(500).json({ message: "Server error" });
   }

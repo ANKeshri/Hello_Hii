@@ -2,6 +2,7 @@ import cloudinary from "../lib/cloudinary.js";
 import { getReceiverSocketId, io } from "../lib/socket.js";
 import Message from "../models/Message.js";
 import User from "../models/User.js";
+import { getBase64SizeInBytes, MAX_IMAGE_SIZE_BYTES } from "../lib/image.js";
 
 export const getAllContacts = async (req, res) => {
   try {
@@ -53,6 +54,11 @@ export const sendMessage = async (req, res) => {
 
     let imageUrl;
     if (image) {
+      const imageSizeInBytes = getBase64SizeInBytes(image);
+      if (imageSizeInBytes > MAX_IMAGE_SIZE_BYTES) {
+        return res.status(413).json({ message: "Image must be 50MB or smaller." });
+      }
+
       // upload base64 image to cloudinary
       const uploadResponse = await cloudinary.uploader.upload(image);
       imageUrl = uploadResponse.secure_url;
@@ -74,6 +80,9 @@ export const sendMessage = async (req, res) => {
 
     res.status(201).json(newMessage);
   } catch (error) {
+    if (error?.http_code === 413) {
+      return res.status(413).json({ message: "Image must be 50MB or smaller." });
+    }
     console.log("Error in sendMessage controller: ", error.message);
     res.status(500).json({ error: "Internal server error" });
   }
