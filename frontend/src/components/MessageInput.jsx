@@ -4,7 +4,8 @@ import { useChatStore } from "../store/useChatStore";
 import toast from "react-hot-toast";
 import { ImageIcon, SendIcon, XIcon } from "lucide-react";
 
-const MAX_IMAGE_SIZE_BYTES = 50 * 1024 * 1024;
+// keep in sync with backend/src/lib/image.js (server body limit is 5mb, base64 adds ~33%)
+const MAX_IMAGE_SIZE_BYTES = 3.5 * 1024 * 1024;
 
 function MessageInput() {
   const { playRandomKeyStrokeSound } = useKeyboardSound();
@@ -40,7 +41,7 @@ function MessageInput() {
     }
 
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      toast.error("Image must be 50MB or smaller");
+      toast.error("Image too large. Max size is 3.5MB.");
       e.target.value = "";
       return;
     }

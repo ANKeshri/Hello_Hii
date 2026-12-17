@@ -6,6 +6,7 @@ import authRoutes from './routes/auth.route.js';
 import messageRoutes from './routes/message.route.js';
 import { connectDB } from './lib/db.js';
 import { ENV } from './lib/env.js';
+import { IMAGE_TOO_LARGE_MESSAGE } from './lib/image.js';
 import cors from 'cors';
 import {app,server} from "./lib/socket.js";
 
@@ -15,8 +16,8 @@ const __dirname = path.resolve();
 
 const port = ENV.PORT || 3000;
 
-app.use(express.json({ limit: '70mb' }));
-app.use(express.urlencoded({ extended: true, limit: '70mb' }));
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 // allow frontend to send cookies to backend
 app.use(cors({
   origin: ENV.CLIENT_URL,
@@ -30,7 +31,7 @@ app.use('/api/messages' , messageRoutes);
 
 app.use((err, req, res, next) => {
   if (err?.type === "entity.too.large") {
-    return res.status(413).json({ message: "Payload too large. Image must be 50MB or smaller." });
+    return res.status(413).json({ message: IMAGE_TOO_LARGE_MESSAGE });
   }
   next(err);
 });
