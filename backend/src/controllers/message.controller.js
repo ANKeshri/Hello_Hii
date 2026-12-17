@@ -1,5 +1,5 @@
 import cloudinary from "../lib/cloudinary.js";
-import { getReceiverSocketId, io } from "../lib/socket.js";
+import { io, userRoom } from "../lib/socket.js";
 import Message from "../models/Message.js";
 import User from "../models/User.js";
 import { getBase64SizeInBytes, isImageDataUri, MAX_IMAGE_SIZE_BYTES } from "../lib/image.js";
@@ -76,10 +76,8 @@ export const sendMessage = async (req, res) => {
 
     await newMessage.save();
 
-    const receiverSocketId = getReceiverSocketId(receiverId);
-    if (receiverSocketId) {
-      io.to(receiverSocketId).emit("newMessage", newMessage);
-    }
+    // reaches every open tab of the receiver; no-op if they're offline
+    io.to(userRoom(receiverId)).emit("newMessage", newMessage);
 
     res.status(201).json(newMessage);
   } catch (error) {

@@ -17,28 +17,30 @@ const io = new Server(server, {
 // apply authentication middleware to all socket connections
 io.use(socketAuthMiddleware);
 
-// we will use this function to check if the user is online or not
-export function getReceiverSocketId(userId) {
-  return userSocketMap[userId];
-}
+// every socket of a user (one per tab/device) joins this room,
+// so emitting to the room reaches all of that user's open tabs
+export const userRoom = (userId) => `user:${userId}`;
 
-// this is for storig online users
-const userSocketMap = {}; // {userId:socketId}
+// number of open sockets per user: { userId: count }
+// a user is online while they have at least one open socket
+const onlineSocketCounts = {};
 
 io.on("connection", (socket) => {
-  console.log("A user connected", socket.user.fullName);
+  console.log("A user connected", socket.user.fullname);
 
   const userId = socket.userId;
-  userSocketMap[userId] = socket.id;
+  socket.join(userRoom(userId));
+  onlineSocketCounts[userId] = (onlineSocketCounts[userId] || 0) + 1;
 
   // io.emit() is used to send events to all connected clients
-  io.emit("getOnlineUsers", Object.keys(userSocketMap));
+  io.emit("getOnlineUsers", Object.keys(onlineSocketCounts));
 
   // with socket.on we listen for events from clients
   socket.on("disconnect", () => {
-    console.log("A user disconnected", socket.user.fullName);
-    delete userSocketMap[userId];
-    io.emit("getOnlineUsers", Object.keys(userSocketMap));
+    console.log("A user disconnected", socket.user.fullname);
+    onlineSocketCounts[userId] -= 1;
+    if (onlineSocketCounts[userId] <= 0) delete onlineSocketCounts[userId];
+    io.emit("getOnlineUsers", Object.keys(onlineSocketCounts));
   });
 });
 
