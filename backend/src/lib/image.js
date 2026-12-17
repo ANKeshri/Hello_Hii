@@ -1,5 +1,10 @@
 export const MAX_IMAGE_SIZE_BYTES = 50 * 1024 * 1024;
 
+// cloudinary.uploader.upload() also accepts remote URLs and local file paths,
+// so only allow inline image data URIs from clients.
+export const isImageDataUri = (value) =>
+  typeof value === "string" && value.startsWith("data:image/");
+
 const getBase64Payload = (dataUri = "") => {
   if (typeof dataUri !== "string") return "";
   const commaIndex = dataUri.indexOf(",");

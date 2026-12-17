@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { sendWelcomeEmail } from "../emails/emailHandler.js";
 import { ENV } from "../lib/env.js";
 import cloudinary from "../lib/cloudinary.js";
-import { getBase64SizeInBytes, MAX_IMAGE_SIZE_BYTES } from "../lib/image.js";
+import { getBase64SizeInBytes, isImageDataUri, MAX_IMAGE_SIZE_BYTES } from "../lib/image.js";
 
 export const signup = async (req, res) => {
   const { fullname, email, password } = req.body;
@@ -119,6 +119,10 @@ export const updateProfile = async (req, res) => {
 
     if (!profilePic) {
       return res.status(400).json({ message: "Profile picture is required" });
+    }
+
+    if (!isImageDataUri(profilePic)) {
+      return res.status(400).json({ message: "Invalid image format." });
     }
 
     const imageSizeInBytes = getBase64SizeInBytes(profilePic);
