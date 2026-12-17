@@ -57,12 +57,14 @@ export const useChatStore = create((set, get) => ({
   },
 
   sendMessage: async (messageData) => {
-    const { selectedUser, messages } = get();
+    const { selectedUser } = get();
 
     try {
       const res = await axiosInstance.post(`/messages/send/${selectedUser._id}`, messageData);
-      // Just add the real message from server - no optimistic updates
-      set({ messages: [...messages, res.data] });
+      // Just add the real message from server - no optimistic updates.
+      // Functional update: append to the *current* list, not a copy taken before the await,
+      // so socket messages that arrived during the request aren't overwritten.
+      set((state) => ({ messages: [...state.messages, res.data] }));
     } catch (error) {
       toast.error(error.response?.data?.message || "Something went wrong");
     }
