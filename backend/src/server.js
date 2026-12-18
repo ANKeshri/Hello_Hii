@@ -9,7 +9,9 @@ import { connectDB } from './lib/db.js';
 import { ENV } from './lib/env.js';
 import { IMAGE_TOO_LARGE_MESSAGE } from './lib/image.js';
 import cors from 'cors';
-import {app,server} from "./lib/socket.js";
+import {app,server, closeSocketServer} from "./lib/socket.js";
+import { closeRedis } from './lib/redis.js';
+import mongoose from 'mongoose';
 
 
 
@@ -59,6 +61,28 @@ if(ENV.NODE_ENV === 'production'){
     res.sendFile(path.join(__dirname, "../frontend","dist","index.html"));     
 });
 }
+
+// Graceful shutdown. Docker sends SIGTERM on `docker stop` and waits 10s before SIGKILL.
+// Clean up presence, disconnect sockets (clients reconnect to another instance through
+// nginx), stop the HTTP server, then close Redis and MongoDB.
+let isShuttingDown = false;
+const shutdown = async (signal) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`${signal} received, shutting down (instance: ${instanceId})`);
+  // safety net: exit before Docker's SIGKILL even if something hangs
+  setTimeout(() => process.exit(1), 8000).unref();
+  try {
+    await closeSocketServer();
+    await closeRedis();
+    await mongoose.connection.close();
+  } catch (error) {
+    console.error('Error during shutdown:', error);
+  }
+  process.exit(0);
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 server.listen(port, async () => {
   

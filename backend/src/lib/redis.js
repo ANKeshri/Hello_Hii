@@ -71,4 +71,12 @@ if (isRedisEnabled) {
   subClient.connect().catch(logSubError);
 }
 
+// graceful shutdown: QUIT lets Redis finish pending replies; failures don't matter on exit
+export async function closeRedis() {
+  if (!isRedisEnabled) return;
+  await Promise.allSettled([pubClient.quit(), subClient.quit()]);
+}
+
+// pubClient doubles as the client for regular commands (presence). That's fine:
+// only the subscriber connection is restricted to pub/sub commands.
 export { pubClient, subClient };
