@@ -30,7 +30,7 @@ export const socketAuthMiddleware = async (socket, next) => { // socket connecti
         //attach user to socket object instead of reqquest
         socket.user = user;
         socket.userId = user._id.toString();
-        console.log(`Socket connected: ${socket.user.username} (${socket.userId})`);
+        console.log(`Socket connected: ${socket.user.fullname} (${socket.userId})`);
         next();
     } catch (error) {
         console.log("Error in socket authentication middleware:", error.message);
