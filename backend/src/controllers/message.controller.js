@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import cloudinary from "../lib/cloudinary.js";
 import { io, userRoom } from "../lib/socket.js";
 import Message from "../models/Message.js";
@@ -16,19 +17,47 @@ export const getAllContacts = async (req, res) => {
   }
 };
 
+const DEFAULT_PAGE_SIZE = 30;
+const MAX_PAGE_SIZE = 50;
+
+// GET /messages/:id?before=<messageId>&limit=30
+// Returns one page of the conversation, oldest-first, plus whether older messages exist.
+// The cursor is the _id of the oldest message the client already has.
 export const getMessagesByUserId = async (req, res) => {
   try {
     const myId = req.user._id;
     const { id: userToChatId } = req.params;
+    const { before } = req.query;
 
-    const messages = await Message.find({
+    if (!mongoose.isObjectIdOrHexString(userToChatId)) {
+      return res.status(400).json({ message: "Invalid user id." });
+    }
+    if (before !== undefined && !mongoose.isObjectIdOrHexString(before)) {
+      return res.status(400).json({ message: "Invalid cursor." });
+    }
+
+    const parsedLimit = Number.parseInt(req.query.limit, 10);
+    const limit = Number.isNaN(parsedLimit)
+      ? DEFAULT_PAGE_SIZE
+      : Math.min(Math.max(parsedLimit, 1), MAX_PAGE_SIZE);
+
+    // _id is unique and increases over time, so "_id < cursor" never skips or repeats a message
+    const cursor = before ? { _id: { $lt: new mongoose.Types.ObjectId(before) } } : {};
+
+    // fetch one extra doc to know if there is another page, without a separate count query
+    const page = await Message.find({
       $or: [
-        { senderId: myId, receiverId: userToChatId },
-        { senderId: userToChatId, receiverId: myId },
+        { senderId: myId, receiverId: userToChatId, ...cursor },
+        { senderId: userToChatId, receiverId: myId, ...cursor },
       ],
-    });
+    })
+      .sort({ _id: -1 })
+      .limit(limit + 1);
 
-    res.status(200).json(messages);
+    const hasMore = page.length > limit;
+    const messages = page.slice(0, limit).reverse(); // newest-first -> oldest-first for display
+
+    res.status(200).json({ messages, hasMore });
   } catch (error) {
     console.log("Error in getMessages controller: ", error.message);
     res.status(500).json({ error: "Internal server error" });

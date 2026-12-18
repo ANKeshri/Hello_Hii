@@ -3,10 +3,14 @@ import { axiosInstance } from "../lib/axios";
 import toast from "react-hot-toast";
 import { useAuthStore } from "./useAuthStore";
 
+const MESSAGES_PAGE_SIZE = 30;
+
 export const useChatStore = create((set, get) => ({
   allContacts: [],
   chats: [],
   messages: [],
+  hasMoreMessages: false,
+  isLoadingOlderMessages: false,
   activeTab: "chats",
   selectedUser: null,
   isUsersLoading: false,
@@ -44,15 +48,47 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
+  // opening a chat: load only the latest page
   getMessagesByUserId: async (userId) => {
-    set({ isMessagesLoading: true });
+    set({ isMessagesLoading: true, messages: [], hasMoreMessages: false });
     try {
-      const res = await axiosInstance.get(`/messages/${userId}`);
-      set({ messages: res.data });
+      const res = await axiosInstance.get(`/messages/${userId}`, {
+        params: { limit: MESSAGES_PAGE_SIZE },
+      });
+      // ignore the response if the user switched to another chat meanwhile
+      if (get().selectedUser?._id !== userId) return;
+      set({ messages: res.data.messages, hasMoreMessages: res.data.hasMore });
     } catch (error) {
       toast.error(error.response?.data?.message || "Something went wrong");
     } finally {
-      set({ isMessagesLoading: false });
+      if (get().selectedUser?._id === userId) set({ isMessagesLoading: false });
+    }
+  },
+
+  // scrolling up: load the page of messages older than the oldest one we have
+  loadOlderMessages: async () => {
+    const { selectedUser, messages, hasMoreMessages, isLoadingOlderMessages, isMessagesLoading } =
+      get();
+    if (!selectedUser || !hasMoreMessages || isLoadingOlderMessages || isMessagesLoading) return;
+    if (messages.length === 0) return;
+
+    const userId = selectedUser._id;
+    set({ isLoadingOlderMessages: true });
+    try {
+      const res = await axiosInstance.get(`/messages/${userId}`, {
+        params: { before: messages[0]._id, limit: MESSAGES_PAGE_SIZE },
+      });
+      if (get().selectedUser?._id !== userId) return;
+      // prepend; update the loading flag in the same render so the scroll fix-up measures one layout
+      set((state) => ({
+        messages: [...res.data.messages, ...state.messages],
+        hasMoreMessages: res.data.hasMore,
+        isLoadingOlderMessages: false,
+      }));
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not load older messages");
+    } finally {
+      set({ isLoadingOlderMessages: false });
     }
   },
 

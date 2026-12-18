@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useAuthStore } from "../store/useAuthStore";
 import { useChatStore } from "../store/useChatStore";
 import ChatHeader from "./ChatHeader";
@@ -14,9 +14,18 @@ function ChatContainer() {
     isMessagesLoading,
     subscribeToMessages,
     unsubscribeFromMessages,
+    hasMoreMessages,
+    isLoadingOlderMessages,
+    loadOlderMessages,
   } = useChatStore();
   const { authUser } = useAuthStore();
   const messageEndRef = useRef(null);
+  const scrollContainerRef = useRef(null);
+  // scrollHeight just before an older page was requested, used to keep the view in place
+  const heightBeforeLoadRef = useRef(null);
+  // first/last message ids from the previous render, to tell "prepended older" from "appended new"
+  const prevFirstIdRef = useRef(null);
+  const prevLastIdRef = useRef(null);
 
   useEffect(() => {
     getMessagesByUserId(selectedUser._id);
@@ -26,18 +35,60 @@ function ChatContainer() {
     return () => unsubscribeFromMessages();
   }, [selectedUser, getMessagesByUserId, subscribeToMessages, unsubscribeFromMessages]);
 
-  useEffect(() => {
-    if (messageEndRef.current) {
-      messageEndRef.current.scrollIntoView({ behavior: "smooth" });
+  // runs after the DOM updates but before paint, so scroll adjustments don't flicker
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    const firstId = messages[0]?._id ?? null;
+    const lastId = messages[messages.length - 1]?._id ?? null;
+    const prevFirstId = prevFirstIdRef.current;
+    const prevLastId = prevLastIdRef.current;
+
+    const prependedOlder =
+      container && prevFirstId && firstId !== prevFirstId && lastId === prevLastId;
+
+    if (prependedOlder && heightBeforeLoadRef.current !== null) {
+      // older messages were added above: push the scroll down by exactly their height
+      container.scrollTop += container.scrollHeight - heightBeforeLoadRef.current;
+      heightBeforeLoadRef.current = null;
+    } else if (lastId && lastId !== prevLastId) {
+      // first load of a chat jumps to the bottom; a new message scrolls smoothly
+      messageEndRef.current?.scrollIntoView({ behavior: prevLastId ? "smooth" : "auto" });
     }
+
+    prevFirstIdRef.current = firstId;
+    prevLastIdRef.current = lastId;
   }, [messages]);
+
+  const handleScroll = () => {
+    const container = scrollContainerRef.current;
+    if (!container || container.scrollTop > 80) return;
+    if (!hasMoreMessages || isLoadingOlderMessages || isMessagesLoading) return;
+
+    heightBeforeLoadRef.current = container.scrollHeight;
+    loadOlderMessages();
+  };
 
   return (
     <>
       <ChatHeader />
-      <div className="flex-1 px-6 overflow-y-auto py-8">
+      {/* overflow-anchor:none - we restore the scroll position ourselves when older messages load */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 px-6 overflow-y-auto py-8 [overflow-anchor:none]"
+      >
         {messages.length > 0 && !isMessagesLoading ? (
           <div className="max-w-3xl mx-auto space-y-6">
+            {/* fixed height while older pages exist, so showing/hiding the text doesn't shift layout */}
+            {hasMoreMessages && (
+              <p
+                className={`h-5 text-center text-xs text-slate-400 ${
+                  isLoadingOlderMessages ? "" : "invisible"
+                }`}
+              >
+                Loading older messages...
+              </p>
+            )}
             {messages.map((msg) => {
               const isMyMessage = String(msg.senderId) === String(authUser?._id);
               

@@ -26,6 +26,11 @@ const messageSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Fetching a conversation page: each half of the $or (A->B and B->A) uses this index
+// to read its messages already sorted newest-first, so MongoDB can merge both halves
+// and stop after `limit` docs instead of scanning and sorting the whole collection.
+messageSchema.index({ senderId: 1, receiverId: 1, _id: -1 });
+
 const Message = mongoose.model("Message", messageSchema);
 
 export default Message;
