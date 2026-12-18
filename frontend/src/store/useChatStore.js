@@ -75,6 +75,11 @@ export const useChatStore = create((set, get) => ({
       // ignore the response if the user switched to another chat meanwhile
       if (get().selectedUser?._id !== userId) return;
       set({ messages: res.data.messages, hasMoreMessages: res.data.hasMore });
+
+      // messages are marked seen all at once up to a point in time, so unseen ones are
+      // always the newest: if the latest page has none, there's nothing to mark
+      const hasUnseenFromThem = res.data.messages.some((m) => m.senderId === userId && !m.seen);
+      if (hasUnseenFromThem) get().markMessagesAsSeen(userId);
     } catch (error) {
       toast.error(error.response?.data?.message || "Something went wrong");
     } finally {
@@ -106,6 +111,16 @@ export const useChatStore = create((set, get) => ({
       toast.error(error.response?.data?.message || "Could not load older messages");
     } finally {
       set({ isLoadingOlderMessages: false });
+    }
+  },
+
+  // tell the server I've seen everything this user sent me; it notifies them via socket
+  markMessagesAsSeen: async (userId) => {
+    try {
+      await axiosInstance.put(`/messages/seen/${userId}`);
+    } catch (error) {
+      // not worth a toast: the next chat open will retry
+      console.log("Error marking messages as seen:", error);
     }
   },
 
@@ -149,6 +164,9 @@ export const useChatStore = create((set, get) => ({
       if (get().messages.some((m) => m._id === newMessage._id)) return;
       set((state) => ({ messages: appendIfNew(state.messages, newMessage) }));
 
+      // the chat is open, so the message is seen as it arrives
+      get().markMessagesAsSeen(selectedUser._id);
+
       if (isSoundEnabled) {
         const notificationSound = new Audio("/sounds/notification.mp3");
 
@@ -156,10 +174,25 @@ export const useChatStore = create((set, get) => ({
         notificationSound.play().catch((e) => console.log("Audio play failed:", e));
       }
     });
+
+    // the other user opened this chat: my messages to them, up to seenUpTo, become ✓✓
+    socket.on("messagesSeen", ({ seenBy, seenUpTo }) => {
+      if (seenBy !== selectedUser._id) return;
+      const cutoff = new Date(seenUpTo).getTime();
+
+      set((state) => ({
+        messages: state.messages.map((m) =>
+          m.receiverId === seenBy && !m.seen && new Date(m.createdAt).getTime() <= cutoff
+            ? { ...m, seen: true }
+            : m
+        ),
+      }));
+    });
   },
 
   unsubscribeFromMessages: () => {
     const socket = useAuthStore.getState().socket;
     socket.off("newMessage");
+    socket.off("messagesSeen");
   },
 }));

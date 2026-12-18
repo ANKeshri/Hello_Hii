@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { CheckCheckIcon, CheckIcon } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
 import { useChatStore } from "../store/useChatStore";
 import ChatHeader from "./ChatHeader";
@@ -108,11 +109,18 @@ function ChatContainer() {
                       <img src={msg.image} alt="Shared" className="rounded-lg mb-2 max-w-full" />
                     )}
                     {msg.text && <p>{msg.text}</p>}
-                    <p className="text-xs mt-1 opacity-75">
+                    <p className="text-xs mt-1 opacity-75 flex items-center gap-1">
                       {new Date(msg.createdAt).toLocaleTimeString(undefined, {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
+                      {/* ✓ sent, ✓✓ seen - only on my own messages */}
+                      {isMyMessage &&
+                        (msg.seen ? (
+                          <CheckCheckIcon className="size-3.5 text-sky-200" aria-label="Seen" />
+                        ) : (
+                          <CheckIcon className="size-3.5" aria-label="Sent" />
+                        ))}
                     </p>
                   </div>
                 </div>

@@ -27,6 +27,12 @@ const messageSchema = new mongoose.Schema(
     clientMsgId: {
       type: String,
     },
+    // true once the receiver has opened the chat. Older messages lack the field:
+    // Mongoose applies this default when reading them, so they come back as false.
+    seen: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

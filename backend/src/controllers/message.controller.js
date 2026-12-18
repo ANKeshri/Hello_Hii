@@ -64,6 +64,45 @@ export const getMessagesByUserId = async (req, res) => {
   }
 };
 
+// PUT /messages/seen/:id - the logged-in user has seen everything user :id sent them.
+// One updateMany for the whole chat, then a single socket event to the sender.
+export const markMessagesAsSeen = async (req, res) => {
+  try {
+    const myId = req.user._id;
+    const { id: senderId } = req.params;
+
+    if (!mongoose.isObjectIdOrHexString(senderId)) {
+      return res.status(400).json({ message: "Invalid user id." });
+    }
+
+    // only messages created up to now; the sender's client uses the same cutoff,
+    // so a message sent a moment later is never shown as seen by mistake
+    const seenUpTo = new Date();
+    const result = await Message.updateMany(
+      {
+        senderId,
+        receiverId: myId,
+        seen: { $ne: true }, // also matches older messages that have no `seen` field
+        createdAt: { $lte: seenUpTo },
+      },
+      { $set: { seen: true } }
+    );
+
+    // skip the socket event when nothing changed (e.g. chat re-opened)
+    if (result.modifiedCount > 0) {
+      io.to(userRoom(senderId)).emit("messagesSeen", {
+        seenBy: myId.toString(),
+        seenUpTo: seenUpTo.toISOString(),
+      });
+    }
+
+    res.status(200).json({ updated: result.modifiedCount });
+  } catch (error) {
+    console.log("Error in markMessagesAsSeen controller: ", error.message);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
 // a UUID from crypto.randomUUID(), or the client's fallback id: letters, digits, dashes
 const CLIENT_MSG_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 
