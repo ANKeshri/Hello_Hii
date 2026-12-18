@@ -16,4 +16,6 @@ export const ENV = {
     ARCJET_ENV: process.env.ARCJET_ENV,
     // name of this instance when several run behind a load balancer (set by docker-compose)
     INSTANCE_ID: process.env.INSTANCE_ID,
+    // optional: enables the Socket.IO Redis adapter (cross-instance events). Unset for `npm run dev`.
+    REDIS_URL: process.env.REDIS_URL,
 };

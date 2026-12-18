@@ -3,6 +3,8 @@ import http from "http";
 import express from "express";
 import { ENV } from "./env.js";
 import { socketAuthMiddleware } from "../middleware/socket.auth.middleware.js";
+import { createAdapter } from "@socket.io/redis-adapter";
+import { isRedisEnabled, pubClient, subClient } from "./redis.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -13,6 +15,15 @@ const io = new Server(server, {
     credentials: true,
   },
 });
+
+// With several instances, an emit must reach sockets connected to *other* instances.
+// The Redis adapter publishes every broadcast (e.g. io.to("user:x").emit) to Redis;
+// each instance is subscribed and delivers it to its own sockets in that room.
+// Without REDIS_URL the default in-memory adapter is used (single instance, `npm run dev`).
+if (isRedisEnabled) {
+  io.adapter(createAdapter(pubClient, subClient));
+  console.log("Socket.IO: Redis adapter enabled");
+}
 
 // apply authentication middleware to all socket connections
 io.use(socketAuthMiddleware);
