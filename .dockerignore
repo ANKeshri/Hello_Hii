@@ -1,0 +1,16 @@
+# Keep secrets and local artifacts out of the build context (and therefore out of the image).
+**/.env
+**/.env.*
+
+# dependencies are installed inside the image for Linux; local (Windows) ones must not leak in
+**/node_modules
+
+# built inside the image
+frontend/dist
+
+.git
+.gitignore
+**/npm-debug.log*
+assets
+docker-compose.yml
+nginx

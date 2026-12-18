@@ -1,0 +1,77 @@
+# Local horizontally-scaled stack:
+#   browser -> nginx (:8080) -> backend1 | backend2 | backend3 -> Redis (pub/sub + presence)
+#                                                           \-> MongoDB Atlas (from backend/.env)
+#
+# Start:  docker compose up --build -d
+# Open:   http://localhost:8080
+# Never paste the output of `docker compose config`: it prints the values from backend/.env.
+
+name: hellohii
+
+# shared settings for the three identical backend instances
+x-backend: &backend
+  build: .
+  image: hellohii-backend
+  # tiny init process as PID 1: forwards SIGTERM to node so `docker stop` shuts down cleanly
+  init: true
+  restart: unless-stopped
+  # secrets are read at runtime from your local file; they are never copied into the image
+  env_file:
+    - ./backend/.env
+  depends_on:
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1"]
+    interval: 10s
+    timeout: 3s
+    retries: 3
+    start_period: 20s
+
+# values here override the same keys from backend/.env
+x-backend-env: &backend-env
+  NODE_ENV: production
+  PORT: "3000"
+  REDIS_URL: redis://redis:6379
+
+services:
+  redis:
+    image: redis:7-alpine
+    # used only for pub/sub and short-lived presence data, so no disk persistence
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    # no `ports:` - Redis is reachable only inside the compose network
+
+  backend1:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      INSTANCE_ID: backend1
+
+  backend2:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      INSTANCE_ID: backend2
+
+  backend3:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      INSTANCE_ID: backend3
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend1
+      - backend2
+      - backend3
+    restart: unless-stopped
