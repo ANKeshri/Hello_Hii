@@ -14,4 +14,6 @@ export const ENV = {
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     ARCJET_KEY: process.env.ARCJET_KEY,
     ARCJET_ENV: process.env.ARCJET_ENV,
+    // name of this instance when several run behind a load balancer (set by docker-compose)
+    INSTANCE_ID: process.env.INSTANCE_ID,
 };
