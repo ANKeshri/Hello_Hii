@@ -64,7 +64,19 @@ export const getMessagesByUserId = async (req, res) => {
   }
 };
 
+// a UUID from crypto.randomUUID(), or the client's fallback id: letters, digits, dashes
+const CLIENT_MSG_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
+
+// A retry of an already-stored message: return the stored copy instead of saving a duplicate.
+// Re-emit it too, since we can't know whether the first attempt's emit happened;
+// clients ignore a newMessage whose _id they already have (at-least-once delivery).
+const respondWithExistingMessage = (res, message) => {
+  io.to(userRoom(message.receiverId.toString())).emit("newMessage", message);
+  return res.status(200).json(message);
+};
+
 export const sendMessage = async (req, res) => {
+  const { clientMsgId } = req.body;
   try {
     const { text, image } = req.body;
     const { id: receiverId } = req.params;
@@ -73,12 +85,25 @@ export const sendMessage = async (req, res) => {
     if (!text && !image) {
       return res.status(400).json({ message: "Text or image is required." });
     }
+    // optional, so clients that don't send it (older tabs, direct API calls) keep working
+    if (
+      clientMsgId !== undefined &&
+      (typeof clientMsgId !== "string" || !CLIENT_MSG_ID_PATTERN.test(clientMsgId))
+    ) {
+      return res.status(400).json({ message: "Invalid clientMsgId." });
+    }
     if (senderId.equals(receiverId)) {
       return res.status(400).json({ message: "Cannot send messages to yourself." });
     }
     const receiverExists = await User.exists({ _id: receiverId });
     if (!receiverExists) {
       return res.status(404).json({ message: "Receiver not found." });
+    }
+
+    // fast path for retries: checked before the image upload so a retry doesn't upload twice
+    if (clientMsgId) {
+      const existing = await Message.findOne({ senderId, clientMsgId });
+      if (existing) return respondWithExistingMessage(res, existing);
     }
 
     let imageUrl;
@@ -101,6 +126,7 @@ export const sendMessage = async (req, res) => {
       receiverId,
       text,
       image: imageUrl,
+      clientMsgId,
     });
 
     await newMessage.save();
@@ -112,6 +138,16 @@ export const sendMessage = async (req, res) => {
   } catch (error) {
     if (error?.http_code === 413) {
       return res.status(413).json({ message: IMAGE_TOO_LARGE_MESSAGE });
+    }
+    // two copies of the same message raced past the findOne above; the unique index let
+    // exactly one save succeed (E11000 = duplicate key), so return that one
+    if (error?.code === 11000 && clientMsgId) {
+      try {
+        const existing = await Message.findOne({ senderId: req.user._id, clientMsgId });
+        if (existing) return respondWithExistingMessage(res, existing);
+      } catch (lookupError) {
+        console.log("Error looking up duplicate message: ", lookupError.message);
+      }
     }
     console.log("Error in sendMessage controller: ", error.message);
     res.status(500).json({ error: "Internal server error" });

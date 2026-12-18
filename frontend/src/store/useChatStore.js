@@ -4,6 +4,23 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "./useAuthStore";
 
 const MESSAGES_PAGE_SIZE = 30;
+const MAX_SEND_ATTEMPTS = 3;
+const RETRY_BASE_DELAY_MS = 500;
+
+// crypto.randomUUID() needs a secure context (https or localhost); fall back otherwise
+const generateClientMsgId = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+
+// retry only when the request may not have reached the server or the server failed;
+// 4xx errors (invalid input, too large) would fail the same way again
+const isRetryableError = (error) => !error.response || error.response.status >= 500;
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// a message can arrive twice (HTTP response + socket re-emit); keep one copy per _id
+const appendIfNew = (messages, message) =>
+  messages.some((m) => m._id === message._id) ? messages : [...messages, message];
 
 export const useChatStore = create((set, get) => ({
   allContacts: [],
@@ -94,15 +111,27 @@ export const useChatStore = create((set, get) => ({
 
   sendMessage: async (messageData) => {
     const { selectedUser } = get();
+    // one id per message, reused by every retry, so the server stores it at most once
+    const payload = { ...messageData, clientMsgId: generateClientMsgId() };
 
-    try {
-      const res = await axiosInstance.post(`/messages/send/${selectedUser._id}`, messageData);
-      // Just add the real message from server - no optimistic updates.
-      // Functional update: append to the *current* list, not a copy taken before the await,
-      // so socket messages that arrived during the request aren't overwritten.
-      set((state) => ({ messages: [...state.messages, res.data] }));
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Something went wrong");
+    for (let attempt = 1; attempt <= MAX_SEND_ATTEMPTS; attempt++) {
+      try {
+        const res = await axiosInstance.post(`/messages/send/${selectedUser._id}`, payload);
+        // Just add the real message from server - no optimistic updates.
+        // Functional update: append to the *current* list, not a copy taken before the await,
+        // so socket messages that arrived during the request aren't overwritten.
+        if (get().selectedUser?._id === selectedUser._id) {
+          set((state) => ({ messages: appendIfNew(state.messages, res.data) }));
+        }
+        return;
+      } catch (error) {
+        if (attempt < MAX_SEND_ATTEMPTS && isRetryableError(error)) {
+          await wait(RETRY_BASE_DELAY_MS * attempt);
+          continue;
+        }
+        toast.error(error.response?.data?.message || "Something went wrong");
+        return;
+      }
     }
   },
 
@@ -116,8 +145,9 @@ export const useChatStore = create((set, get) => ({
       const isMessageSentFromSelectedUser = newMessage.senderId === selectedUser._id;
       if (!isMessageSentFromSelectedUser) return;
 
-      const currentMessages = get().messages;
-      set({ messages: [...currentMessages, newMessage] });
+      // the server may re-emit a message when a retry hits an already-stored one
+      if (get().messages.some((m) => m._id === newMessage._id)) return;
+      set((state) => ({ messages: appendIfNew(state.messages, newMessage) }));
 
       if (isSoundEnabled) {
         const notificationSound = new Audio("/sounds/notification.mp3");
